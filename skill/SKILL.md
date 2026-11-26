@@ -55,6 +55,8 @@ every step. The reasoning is in [../docs/orchestrating-an-environment.md](../doc
   run, fix it, and run deploy all again; earlier components deploy again, idempotently.
 - **Remove refused on locks**: nothing was deleted. The user removes the locks or decides on
   `-IgnoreLocks`.
+- **Refused because the environment is paused**: someone reserved it. Name the owner and the reason
+  from the message; do not delete or extend the pause. Resuming is the owner's pull request.
 - **Circuit breaker in cleanup**: the lookup is probably broken (tenant, directory permission). Do
   not raise `maxOrphanRatio`; find the cause.
 

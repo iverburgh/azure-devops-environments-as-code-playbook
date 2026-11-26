@@ -46,7 +46,23 @@
         },
         "deployAll": { "description": "Deploy-all may roll out this environment.", "type": "boolean" },
         "redeploy": { "description": "Redeploy may re-run the last good versions in this environment.", "type": "boolean" },
-        "remove": { "description": "Remove may tear this environment down.", "type": "boolean" }
+        "remove": { "description": "Remove may tear this environment down.", "type": "boolean" },
+        "pause": { "$ref": "#/$defs/pause" }
+      }
+    },
+    "pause": {
+      "description": "Temporarily refuses deploy all, redeploy and remove for this environment, for example while it is reserved for an exercise. Delete the block to resume.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "owner", "until"],
+      "properties": {
+        "reason": { "description": "Why the environment is paused, so nobody resumes it too early.", "type": "string", "minLength": 1 },
+        "owner": { "description": "Who decides when it resumes: a team or a role, not a person who may leave.", "type": "string", "minLength": 1 },
+        "until": {
+          "description": "Last day of the pause (yyyy-MM-dd, UTC). A reminder, not an automatic resume: Test-Configuration fails after this day until the pause is deleted or extended.",
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
       }
     },
     "component": {

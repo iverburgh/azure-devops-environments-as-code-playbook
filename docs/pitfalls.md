@@ -76,6 +76,29 @@ before queuing anything. Use deploy all first.
 **Redeploy does not roll back data.** It deploys the same code and infrastructure again. Database
 migrations that already ran stay; a redeploy of an older version against a newer schema can fail.
 
+**Green pipelines, broken environment.** Every component deployed, but the tests of a new
+environment have no settings of their own and run against defaults, or are skipped. Add the test
+settings with the environment, and validate after the last wave
+([validating the result](orchestrating-an-environment.md#validating-the-result)).
+
+**Dashboards and alerts outside the graph.** When observability is configured by hand or by a
+pipeline that is not in `system.json`, a rebuilt environment comes back blind. Make it a component.
+
+## Pauses and exercises
+
+**Commenting out a schedule.** It works, nobody sees it, and it stays that way after the reason is
+gone. Use a [pause](orchestrating-an-environment.md#pausing-an-environment): it has a reason, an
+owner and an end date, and the refusal tells whoever hits it whom to ask.
+
+**A pause nobody lifts.** The environment drifts from main and its scheduled runs keep failing.
+`until` is required and `Test-Configuration.ps1` fails after it. Extend `until` deliberately, or
+resume; do not weaken the check to make CI green.
+
+**An exercise that leaves something behind.** A restore step that was skipped, or a disturbance
+that outlived its slot. Give injected changes a time-to-live, keep a reset that undoes everything,
+and finish with a redeploy and the tests, not with the last restore script
+([exercises and recovery drills](orchestrating-an-environment.md#exercises-and-recovery-drills)).
+
 ## Remove
 
 **Removing the wrong environment.** That is why remove is off unless configured, refused for

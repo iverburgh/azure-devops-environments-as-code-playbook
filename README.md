@@ -52,6 +52,7 @@ This playbook covers those cases.
 | Redeploy the last good versions | [orchestrating-an-environment.md](docs/orchestrating-an-environment.md#redeploy) | [Rollout.ps1](lib/Rollout.ps1), [redeploy.yml](pipelines/redeploy.yml) |
 | Removing an environment safely | [orchestrating-an-environment.md](docs/orchestrating-an-environment.md#remove) | [Remove-Environment.ps1](scripts/Remove-Environment.ps1), [remove.yml](pipelines/remove.yml) |
 | Cleaning up orphaned role assignments | [orchestrating-an-environment.md](docs/orchestrating-an-environment.md#cleanup) | [Cleanup.ps1](lib/Cleanup.ps1), [cleanup.yml](pipelines/cleanup.yml) |
+| Pausing an environment and running a recovery drill | [orchestrating-an-environment.md](docs/orchestrating-an-environment.md#pausing-an-environment) | [system.json](orchestration/system.json) (`pause`), [Orchestration.ps1](lib/Orchestration.ps1) |
 | Identities, permissions, PAT versus service connection | [running-in-a-pipeline.md](docs/running-in-a-pipeline.md) | [AzureDevOps.ps1](lib/AzureDevOps.ps1), [environments.yml](pipelines/environments.yml) |
 | A Copilot skill that coaches the operations | [skill/SKILL.md](skill/SKILL.md) | |
 | Wrappers, fakes and tests | [how-it-works.md](docs/how-it-works.md#tests) | [tests/](tests) |

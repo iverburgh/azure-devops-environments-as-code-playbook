@@ -165,6 +165,7 @@ function ConvertTo-SystemModel {
     $environments = [ordered]@{}
     foreach ($key in $Raw.environments.Keys) {
         $value = $Raw.environments[$key]
+        $pause = Get-OptionalValue $value 'pause'
         $environments[$key] = @{
             Name = $key
             SubscriptionId = $value.subscriptionId
@@ -172,6 +173,9 @@ function ConvertTo-SystemModel {
             DeployAll = [bool](Get-OptionalValue $value 'deployAll' $false)
             Redeploy = [bool](Get-OptionalValue $value 'redeploy' $false)
             Remove = [bool](Get-OptionalValue $value 'remove' $false)
+            Pause = if ($null -eq $pause) { $null } else {
+                @{ Reason = [string]$pause.reason; Owner = [string]$pause.owner; Until = [string]$pause.until }
+            }
         }
     }
     $defaultBranch = [string](Get-OptionalValue $Raw 'defaultBranch' 'refs/heads/main')
@@ -225,8 +229,40 @@ function Get-SystemRuleProblem {
         if ($environment.Protected -and $environment.Remove) {
             $problems.Add("Environment '$($environment.Name)' is protected and can therefore not allow remove.")
         }
+        if ($environment.Pause -and $null -eq (ConvertTo-PauseEndDate -Until $environment.Pause.Until)) {
+            $problems.Add("Environment '$($environment.Name)': pause.until '$($environment.Pause.Until)' is not a date (yyyy-MM-dd).")
+        }
     }
     foreach ($problem in $problems) { $problem }
+}
+
+function ConvertTo-PauseEndDate {
+    <# The last day of a pause as a date, or $null when the text is not a real yyyy-MM-dd date. #>
+    param([AllowEmptyString()] [string] $Until)
+    $date = [datetime]::MinValue
+    $styles = [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal
+    if ([datetime]::TryParseExact($Until, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$date)) { return $date.Date }
+    $null
+}
+
+function Get-ExpiredPauseProblem {
+    <#
+    .SYNOPSIS
+        One message per pause whose last day has passed. A pause never ends by itself: this is the
+        reminder that makes Test-Configuration (and so CI) fail until it is deleted or extended.
+    #>
+    param(
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $System,
+        [datetime] $Today = [datetime]::UtcNow.Date
+    )
+    foreach ($environment in $System.Environments.Values) {
+        $pause = $environment.Pause
+        if (-not $pause) { continue }
+        $end = ConvertTo-PauseEndDate -Until $pause.Until
+        if ($null -ne $end -and $Today.Date -gt $end) {
+            "system.json: the pause of environment '$($environment.Name)' ended on $($pause.Until) (owner: $($pause.Owner); reason: $($pause.Reason)). Delete the pause to resume, or extend 'until'."
+        }
+    }
 }
 
 function Get-SystemConfigResult {

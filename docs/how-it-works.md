@@ -118,10 +118,10 @@ Pester 5 under [`tests/`](../tests), one file per area:
 
 | File | Covers |
 | --- | --- |
-| `Configuration.Tests.ps1` | Schema and rule failures, group policy and exemptions, cross-file consistency |
+| `Configuration.Tests.ps1` | Schema and rule failures, group policy and exemptions, cross-file consistency, pauses and their end date |
 | `SetEnvironments.Tests.ps1` | Create, update, delete of checks, idempotency (second run writes nothing), `-WhatIf`, `-Check` exit codes, unmanaged checks, `-RemoveUndefined` guards, security on create |
 | `Export.Tests.ps1` | Export, and the round trip: export, then `-Check` reports no drift |
-| `Orchestration.Tests.ps1` | Waves, removal order, component closure, cycles, the environment gate and production-like names |
+| `Orchestration.Tests.ps1` | Waves, removal order, component closure, cycles, the environment gate, pauses and production-like names |
 | `Rollout.Tests.ps1` | Deploy all and redeploy wave by wave, pinned versions, stop on failure and timeout, `-WhatIf` |
 | `Removal.Tests.ps1` | Prod guard, typed confirmation, lock preflight, reverse order, `-WhatIf` |
 | `Cleanup.Tests.ps1` | Dry run, two-step detection, grace period, protected roles, circuit breaker, approved report, locks restored |
@@ -147,4 +147,6 @@ This playbook adds, as recommendations beyond the source:
 - **redeploy of the last good versions** from the deployment history - the source's redeploy was a
   weekly schedule that rebuilt short-lived environments from main;
 - **a lock preflight, a production-like name guard and a typed confirmation** on removal;
-- **a breaker that also stops a dry run**, and an approved report that, when empty, deletes nothing.
+- **a breaker that also stops a dry run**, and an approved report that, when empty, deletes nothing;
+- **a pause with a reason, an owner and an end date** - in the source, a schedule was commented
+  out to keep an environment stable during an exercise.

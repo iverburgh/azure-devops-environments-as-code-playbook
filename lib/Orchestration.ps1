@@ -133,7 +133,8 @@ function Assert-EnvironmentAction {
     .SYNOPSIS
         Throws unless the action is allowed on the environment according to system.json.
         Remove is refused for protected environments and for production-like names, whatever the
-        configuration says, so a configuration mistake cannot delete production.
+        configuration says, so a configuration mistake cannot delete production. A paused
+        environment refuses every action until the pause is deleted.
     #>
     param(
         [Parameter(Mandatory)] [System.Collections.IDictionary] $System,
@@ -150,6 +151,10 @@ function Assert-EnvironmentAction {
     }
     if (-not $settings[$Action]) {
         throw "Refused: $Action is not enabled for environment '$Environment' in system.json."
+    }
+    $pause = Get-OptionalValue $settings 'Pause'
+    if ($pause) {
+        throw "Refused: environment '$Environment' is paused until $($pause.Until) (owner: $($pause.Owner); reason: $($pause.Reason)). Delete the pause in system.json to resume."
     }
 }
 

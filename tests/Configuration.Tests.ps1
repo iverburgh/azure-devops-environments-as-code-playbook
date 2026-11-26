@@ -155,3 +155,36 @@ Describe 'Rules for system.json' {
         $LASTEXITCODE | Should -Be 1
     }
 }
+
+Describe 'Pausing an environment' {
+    BeforeEach {
+        $script:Raw = Get-SampleJson 'orchestration/system.json'
+    }
+
+    It 'requires a reason, an owner and an end date' {
+        $Raw.environments.test.pause = @{ reason = 'Reserved for a recovery exercise'; until = '2026-03-06' }
+        $result = Get-SystemConfigResult -Path (New-TestJsonFile -Name 'no-owner/system.json' -Content $Raw)
+        $result.Problems -join "`n" | Should -Match 'schema'
+    }
+
+    It 'refuses an end date that does not exist' {
+        $Raw.environments.test.pause = @{ reason = 'Reserved for a recovery exercise'; owner = 'Platform Team'; until = '2026-02-30' }
+        $result = Get-SystemConfigResult -Path (New-TestJsonFile -Name 'bad-date/system.json' -Content $Raw)
+        $result.Problems -join "`n" | Should -Match "pause.until '2026-02-30' is not a date"
+    }
+
+    It 'reports a pause only after its last day' {
+        $Raw.environments.test.pause = @{ reason = 'Reserved for a recovery exercise'; owner = 'Platform Team'; until = '2026-03-06' }
+        $system = (Get-SystemConfigResult -Path (New-TestJsonFile -Name 'expiry/system.json' -Content $Raw)).System
+        @(Get-ExpiredPauseProblem -System $system -Today ([datetime]'2026-03-06')) | Should -BeNullOrEmpty
+        @(Get-ExpiredPauseProblem -System $system -Today ([datetime]'2026-03-07')) -join "`n" |
+            Should -Match "pause of environment 'test' ended on 2026-03-06 \(owner: Platform Team"
+    }
+
+    It 'makes Test-Configuration exit 1 once the pause has ended, as a reminder to resume' {
+        $Raw.environments.test.pause = @{ reason = 'Reserved for a recovery exercise'; owner = 'Platform Team'; until = '2020-01-01' }
+        $path = New-TestJsonFile -Name 'expired/system.json' -Content $Raw
+        Invoke-TestScript -Name 'Test-Configuration' -Parameters @{ SystemPath = $path }
+        $LASTEXITCODE | Should -Be 1
+    }
+}

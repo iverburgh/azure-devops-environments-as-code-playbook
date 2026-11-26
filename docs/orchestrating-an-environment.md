@@ -12,6 +12,9 @@ Four operations on a complete environment, all driven by
 
 Each one is off for an environment unless `system.json` switches it on, and all of them support
 `-WhatIf`. `Get-OrchestrationPlan.ps1` prints the plan of deploy all, redeploy and remove offline.
+A [pause](#pausing-an-environment) holds deploy all, redeploy and remove for one environment for a
+while, and [exercises and recovery drills](#exercises-and-recovery-drills) combine them into a
+checklist.
 
 ## The dependency graph
 
@@ -50,6 +53,22 @@ orchestrator needs nothing more than permission to queue the pipelines.
 to that environment only. The samples use `all` (the default for CI: dev, test, acc, prod in order)
 and a single environment name.
 
+### Validating the result
+
+A green deploy all or redeploy means every pipeline succeeded, not that the environment works.
+Treat these as part of the deployment:
+
+- **Test settings per environment.** Smoke and integration tests need the endpoints, identities
+  and test data of the environment they run against, usually in a settings file per environment.
+  Add it in the same change that adds the environment to `system.json`; without it, tests fail for
+  the wrong reason, run against defaults, or are skipped without anyone noticing.
+- **Observability is a component.** Dashboards, alert rules and the pipelines that back them up or
+  sync them belong in the graph (here: `monitoring`), so a rebuilt environment gets them back. When
+  there is no second instance to test those pipelines against, test their scripts offline with
+  Pester, and let a live test refuse any target but the one instance set aside for it.
+- **Validate after the last wave**, in the orchestrating pipeline or a test pipeline it triggers,
+  so "the environment is complete" includes "and it passed its tests".
+
 ### Why one orchestrator instead of a chain
 
 The source chained the pipelines: the first one tags its run, the pipelines that depend on it
@@ -84,7 +103,8 @@ one more reason `Set-Environments.ps1` never deletes environments by default.
 > and then [deploy-all.yml](../pipelines/deploy-all.yml) or [redeploy.yml](../pipelines/redeploy.yml).
 > Note that scheduled runs cannot type a confirmation; a scheduled teardown needs its own
 > pipeline with the confirmation built in and the approval check removed from its gate - a
-> deliberate decision for dev only.
+> deliberate decision for dev only. To keep such an environment as it is for a while, do not
+> comment out the schedule: [pause](#pausing-an-environment) it.
 
 > UNVERIFIED: the deployment record fields (`definition.id`, `owner.id`, `result`, `finishTime`)
 > and pinning a run to a commit with `resources.repositories.self.version` follow the REST
@@ -163,3 +183,55 @@ person to review it (`ManualValidation`) and then executes with the reviewed rep
 > The source had two cleanups: a simple one that deleted every assignment without a principal name,
 > without a dry run, and a careful one with the safety nets above. This playbook keeps only the
 > careful one, and adds the breaker in dry runs and the empty-report rule.
+
+## Pausing an environment
+
+Sometimes an environment must stay exactly as it is for a while: it is reserved for an exercise, a
+fault is being investigated, a demo depends on it. Do not comment out schedules or switch
+`redeploy` off and hope someone remembers why. Add a `pause` to the environment in `system.json`,
+through a pull request:
+
+```json
+"pause": { "reason": "Reserved for a recovery exercise", "owner": "Platform Team", "until": "2026-12-04" }
+```
+
+- **While paused**, deploy all, redeploy and remove refuse the environment, also with `-WhatIf` and
+  also when a schedule starts them. The refusal names the owner and the reason, so whoever sees the
+  failed run knows whom to ask. Cleanup and the environments pipeline are not affected.
+- **To resume**, delete the `pause` in a pull request, then [redeploy](#redeploy) or deploy all to
+  bring the environment back to its desired state, and run its tests.
+- **The risk is forgetting to resume.** A paused environment drifts further from main every week,
+  and its scheduled runs fail. That is why `until` is required. It is a reminder, not an automatic
+  resume: from the day after, `Test-Configuration.ps1` - and with it CI on every pull request -
+  fails until the pause is deleted or deliberately extended. An automatic resume would be worse: an
+  exercise that runs over would be torn down by the next scheduled remove.
+
+## Exercises and recovery drills
+
+A dedicated non-production environment is where you practise outages: break a dependency on
+purpose, see whether monitoring and people notice, restore it, and prove that the environment comes
+back. The operations above provide the end state; this checklist provides the rest.
+
+1. **Reserve.** Run `Invoke-Rollout.ps1 -Mode Redeploy -WhatIf` first: it fails now, rather than at
+   the end, when a component has no successful deployment to return to. Then
+   [pause](#pausing-an-environment) the environment with the exercise as reason and its last day as
+   `until`, and tell the people who use it. Rehearse the scenarios on another non-production
+   environment first.
+2. **Catalogue the scenarios.** Per scenario: goal, intervention, expected symptoms, how it should
+   be detected and how it is restored. Give each one a script to introduce, to analyse and to
+   restore it, all with `-WhatIf`, defaulting to the exercise environment and refusing production
+   whatever the parameters say.
+3. **Plan slots.** Assign scenario variants to time slots, at most one disturbance per dependency
+   per slot, so their effects can be told apart. Introducing a slot refuses while a disturbance of
+   an earlier slot is still active.
+4. **Take a baseline.** Record errors, failed dependencies and alerts before the first slot. Every
+   environment has background noise; judge a scenario against the baseline, not against zero.
+5. **Execute slot by slot.** Introduce, wait for the telemetry (it lags minutes), analyse, and
+   restore before the next slot starts. Give injected changes a time-to-live where the tooling
+   allows it, so a forgotten restore expires by itself.
+6. **Restore and verify.** Run every restore step and check that the disturbance is gone. Keep a
+   reset that undoes all scenarios at once as a safety net.
+7. **Return to the desired state.** Delete the pause, [redeploy](#redeploy), run
+   `Set-Environments.ps1 -Check` (approvals loosened by hand during the exercise show up here) and
+   the environment's [tests](#validating-the-result). The environment is back when those pass, not
+   when the last restore script reports success.

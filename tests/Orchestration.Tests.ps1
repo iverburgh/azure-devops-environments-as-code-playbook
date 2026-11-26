@@ -83,6 +83,16 @@ Describe 'Action guards' {
         { Assert-EnvironmentAction -System (Get-SampleSystem) -Environment 'qa' -Action DeployAll } | Should -Throw "Unknown environment 'qa'*"
     }
 
+    It 'refuses <Action> on a paused environment and names the owner and the reason' -TestCases @(
+        @{ Action = 'DeployAll' }, @{ Action = 'Redeploy' }, @{ Action = 'Remove' }
+    ) {
+        $system = Get-SampleSystem
+        $system.Environments['test'].Pause = @{ Reason = 'Reserved for a recovery exercise'; Owner = 'Platform Team'; Until = '2026-03-06' }
+        { Assert-EnvironmentAction -System $system -Environment 'test' -Action $Action } |
+            Should -Throw "*'test' is paused until 2026-03-06 (owner: Platform Team; reason: Reserved for a recovery exercise)*"
+        { Assert-EnvironmentAction -System $system -Environment 'dev' -Action $Action } | Should -Not -Throw
+    }
+
     It 'requires the exact environment name as confirmation' {
         { Assert-RemovalConfirmed -Environment 'dev' -Confirmation 'DEV' } | Should -Throw "*-Confirmation 'dev'*"
         { Assert-RemovalConfirmed -Environment 'dev' -Confirmation '' } | Should -Throw

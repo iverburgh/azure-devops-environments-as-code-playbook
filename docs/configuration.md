@@ -125,10 +125,21 @@ The system as orchestration sees it.
 | `deployAll` | `false` | Allows `Invoke-Rollout.ps1 -Mode DeployAll` |
 | `redeploy` | `false` | Allows `Invoke-Rollout.ps1 -Mode Redeploy` |
 | `remove` | `false` | Allows `Remove-Environment.ps1`. Not allowed together with `protected` |
+| `pause` | none | Temporarily refuses deploy all, redeploy and remove; see [pausing an environment](orchestrating-an-environment.md#pausing-an-environment) |
 
 Every action is off unless switched on. On top of that, removal is refused for names that look like
 production (`prod`, `prd`, `production`, `live` as a separate word), even if the configuration
 allows it.
+
+A pause needs all three of `reason`, `owner` and `until` (the last day, `yyyy-MM-dd`, UTC):
+
+```json
+"test": {
+  "subscriptionId": "00000000-0000-0000-0000-000000000012",
+  "deployAll": true, "redeploy": true, "remove": true,
+  "pause": { "reason": "Reserved for a recovery exercise", "owner": "Platform Team", "until": "2026-12-04" }
+}
+```
 
 ### Components
 
